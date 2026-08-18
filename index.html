@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>مُذاكِر — رفيقك في المذاكرة</title>
+<meta name="description" content="مُذاكِر: فيديوهات مذاكرة تتشغل جوه التطبيق نفسه حسب مرحلتك ومنهجك المصري" />
+<meta name="theme-color" content="#B5473C" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="stylesheet" href="style.css" />
+<style> html, body { margin:0; padding:0; } </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+/* ============ No external JS dependencies — pure vanilla JS ============ */
+
+var SUBJECT_ICONS = {
+  "اللغة العربية": "📖", "اللغة الإنجليزية": "🔤", "لغة أجنبية ثانية": "🗣️",
+  "التاريخ": "🏛️", "الفلسفة والمنطق": "🧠", "العلوم المتكاملة": "🔬",
+  "الرياضيات": "➗", "الرياضيات البحتة": "📐", "الرياضيات التطبيقية": "📏",
+  "التربية الدينية": "🕌", "الأحياء": "🧬", "الكيمياء": "🧪", "الفيزياء": "⚛️",
+  "الجيولوجيا وعلوم البيئة": "🌋", "الجغرافيا": "🌍", "علم النفس والاجتماع": "🧠",
+  "علم النفس": "🧠", "المحاسبة": "🧾", "إدارة الأعمال": "💼", "الاقتصاد": "💰",
+  "البرمجة": "💻", "الإحصاء": "📊"
+};
+var PALETTE = ["#E7A73B", "#6FB97F", "#5B8DEF", "#F2895E", "#9B7EDE", "#3FB6A8", "#E0637A", "#7FA650"];
+
+function buildSubjects(names) {
+  return names.map(function (n, i) {
+    return { name: n, icon: SUBJECT_ICONS[n] || "📚", color: PALETTE[i % PALETTE.length] };
+  });
+}
+
+var SEC1_SUBJECTS = buildSubjects(["اللغة العربية", "اللغة الإنجليزية", "لغة أجنبية ثانية", "التاريخ", "الفلسفة والمنطق", "العلوم المتكاملة", "الرياضيات", "التربية الدينية"]);
+
+var BRANCHES = [
+  { id: "sci_math", label: "علمي رياضة", desc: "بحتة وتطبيقية وفيزياء وكيمياء", subjects: buildSubjects(["اللغة العربية", "اللغة الإنجليزية", "لغة أجنبية ثانية", "الرياضيات البحتة", "الرياضيات التطبيقية", "الفيزياء", "الكيمياء"]) },
+  { id: "sci_sci", label: "علمي علوم", desc: "أحياء وجيولوجيا وفيزياء وكيمياء", subjects: buildSubjects(["اللغة العربية", "اللغة الإنجليزية", "لغة أجنبية ثانية", "الأحياء", "الجيولوجيا وعلوم البيئة", "الفيزياء", "الكيمياء"]) },
+  { id: "lit", label: "أدبي", desc: "تاريخ وجغرافيا وفلسفة وعلم نفس", subjects: buildSubjects(["اللغة العربية", "اللغة الإنجليزية", "لغة أجنبية ثانية", "التاريخ", "الجغرافيا", "الفلسفة والمنطق", "علم النفس والاجتماع"]) }
+];
+
+var BAC_COMMON = ["اللغة العربية", "اللغة الإنجليزية", "التاريخ"];
+var TRACKS = [
+  { id: "med", label: "الطب وعلوم الحياة", desc: "أحياء، كيمياء، فيزياء", subjects: buildSubjects(BAC_COMMON.concat(["الأحياء", "الكيمياء", "الفيزياء"])) },
+  { id: "eng", label: "الهندسة وعلوم الحاسب", desc: "رياضيات، فيزياء، برمجة، كيمياء", subjects: buildSubjects(BAC_COMMON.concat(["الرياضيات", "الفيزياء", "البرمجة", "الكيمياء"])) },
+  { id: "biz", label: "الأعمال", desc: "محاسبة، إدارة أعمال، اقتصاد، رياضيات", subjects: buildSubjects(BAC_COMMON.concat(["المحاسبة", "إدارة الأعمال", "الاقتصاد", "الرياضيات"])) },
+  { id: "arts", label: "الآداب والفنون", desc: "علم نفس، لغات، جغرافيا، إحصاء", subjects: buildSubjects(BAC_COMMON.concat(["علم النفس", "لغة أجنبية ثانية", "الجغرافيا", "الإحصاء"])) }
+];
+
+var STAGES = [
+  { id: "sec1", label: "الصف الأول الثانوي", sub: "مشترك لكل الطلاب", kind: "sec1" },
+  { id: "sec2", label: "الصف الثاني الثانوي", sub: "ثانوية عامة", kind: "branch" },
+  { id: "sec3", label: "الصف الثالث الثانوي", sub: "ثانوية عامة", kind: "branch" },
+  { id: "bac2", label: "الصف الثاني بكالوريا", sub: "نظام البكالوريا المصرية", kind: "track" },
+  { id: "bac3", label: "الصف الثالث بكالوريا", sub: "نظام البكالوريا المصرية", kind: "track" }
+];
+
+var TERMS = ["الترم الأول", "الترم الثاني"];
+
+var STARTER_VIDEOS = {
+  "اللغة العربية": [
+    { id: "oB91irMvp5c", title: "المراجعة النهائية في اللغة العربية", teacher: "مستر محمد صلاح", stages: ["sec1"] },
+    { id: "oGH4BUGe7Zg", title: "لايف ليلة الامتحان — الترم الثاني", teacher: "مستر محمد صلاح", stages: ["sec1"] },
+    { id: "_nPVt6wrpn4", title: "المراجعة النهائية في اللغة العربية", teacher: "مستر محمد صلاح", stages: ["sec3"] },
+    { id: "_pZbLdQeFRo", title: "ليالي الامتحان: مرحلة الإنجاز", teacher: "مستر محمد صلاح", stages: ["sec3"] },
+    { id: "2Xy1H4HhTXU", title: "ليالي الامتحان الأخيرة", teacher: "مستر محمد صلاح", stages: ["sec3"] },
+    { id: "1l6-MzGJ5DA", title: "المحاضرة التأسيسية في النحو", teacher: "مستر محمد صلاح", stages: ["sec2", "sec3", "bac2", "bac3"] }
+  ],
+  "الفيزياء": [
+    { id: "IeHSeFWbZ7I", title: "المراجعة النهائية في الفيزياء", teacher: "مستر حسام دكروني", stages: ["sec3"] }
+  ],
+  "الكيمياء": [
+    { id: "Vuoh1Ormwlw", title: "المراجعة النهائية في الكيمياء", teacher: "مستر عبدالرحمن الضبع", stages: ["sec3"] }
+  ],
+  "الأحياء": [
+    { id: "QiXrYk6Eqh0", title: "المراجعة النهائية في الأحياء", teacher: "مستر مصطفى قباري", stages: ["sec3"] }
+  ],
+  "اللغة الإنجليزية": [
+    { id: "or1jBFimjo0", title: "المراجعة النهائية في اللغة الإنجليزية", teacher: "مستر جينو", stages: ["sec3"] }
+  ],
+  "التاريخ": [
+    { id: "cvzl4e_PYDQ", title: "المراجعة النهائية في التاريخ", teacher: "مستر إيهاب أنور", stages: ["sec3"] },
+    { id: "b6WJ3ou0OTY", title: "مراجعة المنهج كامل — الترم الثاني", teacher: "مستر أحمد حمدي", stages: ["sec2"] }
+  ],
+  "الرياضيات البحتة": [
+    { id: "mBpJNh40CFs", title: "مراجعة نهائية: التفاضل والتكامل", teacher: "", stages: ["sec3"] }
+  ],
+  "الجغرافيا": [
+    { id: "LHC4jbrWZLQ", title: "حل امتحان الجغرافيا — مراجعة شاملة", teacher: "مستر محمد نبيل", stages: ["sec3"] }
+  ],
+  "الفلسفة والمنطق": [
+    { id: "UO3Jqh2Nxz0", title: "مراجعة المنهج كامل — الترم الأول", teacher: "ميس إسراء إبراهيم", stages: ["sec1"] }
+  ]
+};
+
+function getStarterVideos(subjectName, stageId) {
+  return (STARTER_VIDEOS[subjectName] || []).filter(function (v) { return v.stages.indexOf(stageId) !== -1; });
+}
+
+function extractYoutubeId(url) {
+  if (!url) return null;
+  var patterns = [
+    /(?:youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+    /(?:v=)([A-Za-z0-9_-]{6,})/,
+    /(?:youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/,
+    /(?:youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/
+  ];
+  for (var i = 0; i < patterns.length; i++) {
+    var m = url.match(patterns[i]);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function storeKey(stageId, branchId, subject) {
+  return "mothaker:" + stageId + ":" + (branchId || "x") + ":" + subject;
+}
+function loadCustomVideos(key) {
+  try {
+    var raw = window.localStorage ? window.localStorage.getItem(key) : null;
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+function saveCustomVideos(key, list) {
+  try { window.localStorage && window.localStorage.setItem(key, JSON.stringify(list)); } catch (e) {}
+}
+function ytSearchUrl(query) {
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+}
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/* ============ state ============ */
+var state = {
+  step: 0, name: "", stageId: null, branchId: null, term: TERMS[0],
+  activeSubject: null, customVideos: [], addUrl: "", addTitle: "", addError: "",
+  playing: {} /* videoId -> true if currently playing (embedded) */
+};
+
+function getStage() { return STAGES.filter(function (s) { return s.id === state.stageId; })[0]; }
+function getSubjects() {
+  var stage = getStage();
+  if (!stage) return [];
+  if (stage.kind === "sec1") return SEC1_SUBJECTS;
+  if (stage.kind === "branch") { var b = BRANCHES.filter(function (x) { return x.id === state.branchId; })[0]; return b ? b.subjects : []; }
+  if (stage.kind === "track") { var t = TRACKS.filter(function (x) { return x.id === state.branchId; })[0]; return t ? t.subjects : []; }
+  return [];
+}
+function getBranchLabel() {
+  var stage = getStage();
+  if (!stage) return "";
+  if (stage.kind === "branch") { var b = BRANCHES.filter(function (x) { return x.id === state.branchId; })[0]; return b ? b.label : ""; }
+  if (stage.kind === "track") { var t = TRACKS.filter(function (x) { return x.id === state.branchId; })[0]; return t ? t.label : ""; }
+  return "";
+}
+function needsBranch() { var stage = getStage(); return stage && stage.kind !== "sec1"; }
+
+/* ============ rendering ============ */
+function renderRings() {
+  var out = '<div class="rings">';
+  for (var i = 0; i < 14; i++) out += '<span class="ring"></span>';
+  out += "</div>";
+  return out;
+}
+function renderStepDots(step, total) {
+  var out = '<div class="stepdots">';
+  for (var i = 0; i < total; i++) out += '<span class="dot' + (i <= step ? " on" : "") + '"></span>';
+  out += "</div>";
+  return out;
+}
+
+function videoCardHtml(video, idx, removable) {
+  var isPlaying = state.playing[video.id];
+  var inner;
+  if (isPlaying) {
+    inner = '<div class="playerwrap"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(video.id) +
+      '?rel=0&modestbranding=1&iv_load_policy=3&autoplay=1" title="' + esc(video.title) +
+      '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen frameborder="0"></iframe></div>';
+  } else {
+    inner = '<button class="thumbwrap" data-play="' + esc(video.id) + '" aria-label="شغّل الفيديو">' +
+      '<img class="thumb" src="https://img.youtube.com/vi/' + esc(video.id) + '/hqdefault.jpg" alt="' + esc(video.title) + '" loading="lazy" />' +
+      '<span class="playbtn">▶</span></button>';
+  }
+  var removeBtn = removable ? '<button class="removebtn" data-remove="' + idx + '" aria-label="حذف">✕</button>' : "";
+  return '<div class="videocard">' + inner +
+    '<div class="videometa"><div class="videotitle">' + esc(video.title) + '</div>' +
+    (video.teacher ? '<div class="videoteacher">' + esc(video.teacher) + '</div>' : "") + '</div>' +
+    removeBtn + '</div>';
+}
+
+function render() {
+  var root = document.getElementById("root");
+  var html = '<div class="wrap" dir="rtl">' + renderRings() + '<div class="page">';
+
+  if (state.step < 3) {
+    html += '<header class="brandmini"><span class="brandmark">مُذاكِر</span>' +
+      renderStepDots(state.step === 2.5 ? 2 : state.step, 3) + '</header>';
+  }
+
+  if (state.step === 0) {
+    html += '<section class="card fadein">' +
+      '<div class="kicker">صفحة جديدة، بداية جديدة</div>' +
+      '<h1 class="hero">مُذاكِر</h1>' +
+      '<p class="lede">رفيقك في المذاكرة. الفيديوهات هنا بتتشغل جوه التطبيق نفسه — من غير ما تفتح يوتيوب الأصلي وتتلهى بحاجة تانية.</p>' +
+      '<label class="field"><span>اسمك إيه؟</span>' +
+      '<input id="nameInput" autofocus value="' + esc(state.name) + '" placeholder="اكتب اسمك هنا" /></label>' +
+      '<button class="btn primary" id="startBtn" ' + (state.name.trim() ? "" : "disabled") + '>يلا نبدأ ←</button>' +
+      '</section>';
+  }
+
+  if (state.step === 1) {
+    html += '<section class="card fadein">' +
+      '<div class="kicker">أهلاً يا ' + esc(state.name.trim()) + ' 👋</div>' +
+      '<h2 class="h2">إنت في أنهي مرحلة؟</h2><div class="stagegrid">';
+    STAGES.forEach(function (s) {
+      html += '<button class="stagecard" data-stage="' + s.id + '">' +
+        '<span class="stagelabel">' + esc(s.label) + '</span>' +
+        '<span class="stagesub">' + esc(s.sub) + '</span></button>';
+    });
+    html += '</div></section>';
+  }
+
+  if ((state.step === 2 || state.step === 2.5) && getStage()) {
+    var stage = getStage();
+    html += '<section class="card fadein">' +
+      '<button class="back" id="backTo1">→ رجوع</button>' +
+      '<h2 class="h2">' + esc(stage.label) + '</h2>';
+    if (needsBranch()) {
+      html += '<div class="kicker">' + (stage.kind === "branch" ? "اخترت الشعبة" : "اختار المسار") + '</div><div class="branchlist">';
+      var list = stage.kind === "branch" ? BRANCHES : TRACKS;
+      list.forEach(function (b) {
+        html += '<button class="branchcard' + (state.branchId === b.id ? " sel" : "") + '" data-branch="' + b.id + '">' +
+          '<span class="branchlabel">' + esc(b.label) + '</span>' +
+          '<span class="branchdesc">' + esc(b.desc) + '</span></button>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="kicker" style="margin-top:18px">الترم</div><div class="termrow">';
+    TERMS.forEach(function (t) {
+      html += '<button class="chip' + (state.term === t ? " sel" : "") + '" data-term="' + esc(t) + '">' + esc(t) + '</button>';
+    });
+    html += '</div>';
+    html += '<button class="btn primary" id="toConfirm" ' + (needsBranch() && !state.branchId ? "disabled" : "") + '>كمّل ←</button>';
+    html += '</section>';
+  }
+
+  if (state.step === 3 && getStage()) {
+    var stage3 = getStage();
+    var subjects3 = getSubjects();
+    html += '<section class="card fadein">' +
+      '<button class="back" id="backTo2">→ رجوع</button>' +
+      '<div class="kicker">خطتك جاهزة يا ' + esc(state.name.trim()) + ' 📓</div>' +
+      '<h2 class="h2">' + esc(stage3.label) + (getBranchLabel() ? " — " + esc(getBranchLabel()) : "") + '</h2>' +
+      '<p class="lede small">' + esc(state.term) + ' · منهج مصري · ' + subjects3.length + ' مواد</p>' +
+      '<div class="subjpreview">';
+    subjects3.forEach(function (s) {
+      html += '<span class="pill" style="--c:' + s.color + '">' + s.icon + ' ' + esc(s.name) + '</span>';
+    });
+    html += '</div><button class="btn primary" id="toDash">ابدأ المذاكرة ←</button></section>';
+  }
+
+  if (state.step === 4 && getStage()) {
+    var stage4 = getStage();
+    var subjects4 = getSubjects();
+    html += '<section class="dash fadein">' +
+      '<header class="dashhead"><div>' +
+      '<div class="brandmark small">مُذاكِر</div>' +
+      '<div class="dashsub">' + esc(state.name.trim()) + ' · ' + esc(stage4.label) + (getBranchLabel() ? " · " + esc(getBranchLabel()) : "") + ' · ' + esc(state.term) + '</div>' +
+      '</div><button class="ghostbtn" id="restartBtn">تغيير البيانات</button></header>' +
+      '<div class="kicker">اختار المادة</div><div class="subjectgrid">';
+    subjects4.forEach(function (s) {
+      html += '<button class="subjbtn' + (state.activeSubject === s.name ? " sel" : "") + '" style="--c:' + s.color + '" data-subject="' + esc(s.name) + '">' +
+        '<span class="subjicon">' + s.icon + '</span><span>' + esc(s.name) + '</span></button>';
+    });
+    html += '</div>';
+
+    if (state.activeSubject) {
+      var subj = subjects4.filter(function (s) { return s.name === state.activeSubject; })[0];
+      var starter = getStarterVideos(state.activeSubject, stage4.id);
+      html += '<div class="panel"><div class="panelhead"><span class="subjicon big">' + (subj ? subj.icon : "📚") + '</span><div>' +
+        '<div class="panelsub">' + esc(stage4.label) + (getBranchLabel() ? " · " + esc(getBranchLabel()) : "") + ' · ' + esc(state.term) + '</div>' +
+        '<div class="panelname">' + esc(state.activeSubject) + '</div></div></div>';
+
+      if (starter.length > 0) {
+        html += '<div class="sectionlabel">مكتبة مقترحة</div><div class="videogrid">';
+        starter.forEach(function (v) { html += videoCardHtml(v, null, false); });
+        html += '</div>';
+      }
+
+      html += '<div class="sectionlabel">مكتبتك الشخصية' + (state.customVideos.length ? ' (' + state.customVideos.length + ')' : '') + '</div>';
+      if (state.customVideos.length > 0) {
+        html += '<div class="videogrid">';
+        state.customVideos.forEach(function (v, i) { html += videoCardHtml(v, i, true); });
+        html += '</div>';
+      } else {
+        html += '<p class="hint">لسه معملتش إضافة. أي فيديو تلاقيه (من زميلك، من جروب المدرسة، من أي حد) الصقه هنا وهيتشغل جوه التطبيق على طول.</p>';
+      }
+
+      html += '<div class="addbox">' +
+        '<label class="field small"><span>الصق لينك فيديو يوتيوب</span>' +
+        '<input id="addUrlInput" dir="ltr" value="' + esc(state.addUrl) + '" placeholder="https://youtube.com/watch?v=..." /></label>' +
+        '<label class="field small"><span>سمّي الفيديو</span>' +
+        '<input id="addTitleInput" value="' + esc(state.addTitle) + '" placeholder="مثال: شرح الإعراب - الدرس الأول" /></label>' +
+        (state.addError ? '<p class="error">' + esc(state.addError) + '</p>' : '') +
+        '<button class="btn primary block" id="addVideoBtn">➕ ضيف الفيديو لمكتبتي</button></div>';
+
+      html += '<details class="fallback"><summary>لسه مش لاقي فيديو مناسب؟</summary>' +
+        '<p class="hint">تقدر تدور بنفسك على يوتيوب — ده هيوديك برا التطبيق.</p>' +
+        '<a class="btn ghost block" href="' + ytSearchUrl((state.activeSubject + " " + stage4.label + " " + getBranchLabel() + " " + state.term + " شرح").replace(/\s+/g, " ").trim()) + '" target="_blank" rel="noopener noreferrer">🔍 دور على يوتيوب (خارج التطبيق)</a></details>';
+
+      html += '</div>';
+    } else {
+      html += '<p class="hint center">اختار مادة من فوق عشان تشوف مكتبة الفيديوهات الخاصة بيها 👆</p>';
+    }
+    html += '</section>';
+  }
+
+  html += '</div></div>';
+  root.innerHTML = html;
+  attachHandlers();
+}
+
+/* ============ event handlers ============ */
+function attachHandlers() {
+  var nameInput = document.getElementById("nameInput");
+  if (nameInput) {
+    nameInput.addEventListener("input", function (e) {
+      state.name = e.target.value;
+      var btn = document.getElementById("startBtn");
+      if (btn) btn.disabled = !state.name.trim();
+    });
+    nameInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && state.name.trim()) { state.step = 1; render(); }
+    });
+  }
+  var startBtn = document.getElementById("startBtn");
+  if (startBtn) startBtn.addEventListener("click", function () { if (state.name.trim()) { state.step = 1; render(); } });
+
+  document.querySelectorAll("[data-stage]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      state.stageId = el.getAttribute("data-stage");
+      state.branchId = null;
+      var s = STAGES.filter(function (x) { return x.id === state.stageId; })[0];
+      state.step = s.kind === "sec1" ? 2.5 : 2;
+      render();
+    });
+  });
+
+  var backTo1 = document.getElementById("backTo1");
+  if (backTo1) backTo1.addEventListener("click", function () { state.step = 1; render(); });
+
+  document.querySelectorAll("[data-branch]").forEach(function (el) {
+    el.addEventListener("click", function () { state.branchId = el.getAttribute("data-branch"); render(); });
+  });
+  document.querySelectorAll("[data-term]").forEach(function (el) {
+    el.addEventListener("click", function () { state.term = el.getAttribute("data-term"); render(); });
+  });
+
+  var toConfirm = document.getElementById("toConfirm");
+  if (toConfirm) toConfirm.addEventListener("click", function () {
+    if (!(needsBranch() && !state.branchId)) { state.step = 3; render(); }
+  });
+
+  var backTo2 = document.getElementById("backTo2");
+  if (backTo2) backTo2.addEventListener("click", function () { state.step = needsBranch() ? 2 : 1; render(); });
+
+  var toDash = document.getElementById("toDash");
+  if (toDash) toDash.addEventListener("click", function () { state.step = 4; render(); });
+
+  var restartBtn = document.getElementById("restartBtn");
+  if (restartBtn) restartBtn.addEventListener("click", function () {
+    state.name = ""; state.stageId = null; state.branchId = null; state.term = TERMS[0];
+    state.activeSubject = null; state.customVideos = []; state.playing = {};
+    state.step = 0; render();
+  });
+
+  document.querySelectorAll("[data-subject]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var name = el.getAttribute("data-subject");
+      state.activeSubject = state.activeSubject === name ? null : name;
+      state.playing = {};
+      state.addUrl = ""; state.addTitle = ""; state.addError = "";
+      if (state.activeSubject) {
+        var key = storeKey(state.stageId, state.branchId, state.activeSubject);
+        state.customVideos = loadCustomVideos(key);
+      } else {
+        state.customVideos = [];
+      }
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-play]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      state.playing[el.getAttribute("data-play")] = true;
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-remove]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var idx = parseInt(el.getAttribute("data-remove"), 10);
+      state.customVideos.splice(idx, 1);
+      var key = storeKey(state.stageId, state.branchId, state.activeSubject);
+      saveCustomVideos(key, state.customVideos);
+      render();
+    });
+  });
+
+  var addUrlInput = document.getElementById("addUrlInput");
+  if (addUrlInput) addUrlInput.addEventListener("input", function (e) { state.addUrl = e.target.value; });
+  var addTitleInput = document.getElementById("addTitleInput");
+  if (addTitleInput) addTitleInput.addEventListener("input", function (e) { state.addTitle = e.target.value; });
+
+  var addVideoBtn = document.getElementById("addVideoBtn");
+  if (addVideoBtn) addVideoBtn.addEventListener("click", function () {
+    var id = extractYoutubeId(state.addUrl.trim());
+    if (!id) { state.addError = "مش قادر ألاقي لينك يوتيوب صح جوه اللي كتبته."; render(); return; }
+    if (!state.addTitle.trim()) { state.addError = "اكتب اسم قصير للفيديو عشان تلاقيه بسهولة بعدين."; render(); return; }
+    state.customVideos.push({ id: id, title: state.addTitle.trim(), teacher: "", addedByYou: true });
+    var key = storeKey(state.stageId, state.branchId, state.activeSubject);
+    saveCustomVideos(key, state.customVideos);
+    state.addUrl = ""; state.addTitle = ""; state.addError = "";
+    render();
+  });
+}
+
+render();
+</script>
+</body>
+</html>
